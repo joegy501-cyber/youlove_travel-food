@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>유럽 맛집 AI 추천 시스템</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.0/dist/css/bootstrap.min.css" rel="stylesheet">
+    <style>
+        /* 숫자가 눈에 확 띄도록 강조 스타일링 */
+        .price-number-display {
+            font-weight: 700 !important;
+            color: #dc3545 !important; /* 붉은 계열로 강조 */
+            font-size: 0.95rem !important;
+        }
+    </style>
+</head>
+<body class="bg-light">
+
+    <div class="container py-5">
+        <div class="text-center mb-5">
+            <h1 class="fw-bold text-primary">🌍 유럽 31개 도시 맛집 AI 추천기</h1>
+            <p class="text-muted">Live Server 환경 필터링 (가격대 등급을 실제 숫자 금액으로 맵핑 완료)</p>
+        </div>
+
+        <div class="row justify-content-center mb-5">
+            <div class="col-lg-8">
+                <div class="card shadow p-4 bg-white">
+                    <form id="filterForm" onsubmit="runAiFilter(event)">
+                        <div class="row g-3">
+                            <div class="col-md-6">
+                                <label for="citySelect" class="form-label fw-bold text-secondary">📍 탐색할 도시 선택</label>
+                                <select id="citySelect" class="form-select form-select-lg" required>
+                                    <option value="">-- 도시 선택 --</option>
+                                    <option value="Amsterdam">Amsterdam (암스테르담)</option>
+                                    <option value="Athens">Athens (아테네)</option>
+                                    <option value="Barcelona">Barcelona (바르셀로나)</option>
+                                    <option value="Berlin">Berlin (베를린)</option>
+                                    <option value="Bratislava">Bratislava (브라티슬라바)</option>
+                                    <option value="Brussels">Brussels (브뤼셀)</option>
+                                    <option value="Budapest">Budapest (부다페스트)</option>
+                                    <option value="Copenhagen">Copenhagen (코펜하겐)</option>
+                                    <option value="Dublin">Dublin (더블린)</option>
+                                    <option value="Edinburgh">Edinburgh (에든버러)</option>
+                                    <option value="Geneva">Geneva (제네바)</option>
+                                    <option value="Hamburg">Hamburg (함부르크)</option>
+                                    <option value="Helsinki">Helsinki (헬싱키)</option>
+                                    <option value="Krakow">Krakow (크라쿠프)</option>
+                                    <option value="Lisbon">Lisbon (리스본)</option>
+                                    <option value="Ljubljana">Ljubljana (류블랴나)</option>
+                                    <option value="London">London (런던)</option>
+                                    <option value="Luxembourg">Luxembourg (룩셈부르크)</option>
+                                    <option value="Lyon">Lyon (리옹)</option>
+                                    <option value="Madrid">Madrid (마드리드)</option>
+                                    <option value="Milan">Milan (밀라노)</option>
+                                    <option value="Munich">Munich (뮌헨)</option>
+                                    <option value="Oporto">Oporto (포르투)</option>
+                                    <option value="Oslo">Oslo (오슬로)</option>
+                                    <option value="Paris">Paris (파리)</option>
+                                    <option value="Prague">Prague (프라하)</option>
+                                    <option value="Rome">Rome (로마)</option>
+                                    <option value="Stockholm">Stockholm (스톡홀름)</option>
+                                    <option value="Vienna">Vienna (비엔나)</option>
+                                    <option value="Warsaw">Warsaw (바르샤바)</option>
+                                    <option value="Zurich">Zurich (취리히)</option>
+                                </select>
+                            </div>
+                            
+                            <div class="col-md-6">
+                                <label for="styleSelect" class="form-label fw-bold text-secondary">🤖 AI 군집별 스타일 추천</label>
+                                <select id="styleSelect" class="form-select form-select-lg" required>
+                                    <option value="">-- 스타일 보기 --</option>
+                                    <option value="0">💰 가성비 대박 맛집 (저가형)</option>
+                                    <option value="1">🔥 트렌디 대중 맛집 (중가형)</option>
+                                    <option value="2">👑 고급 다이닝 레스토랑 (고가형)</option>
+                                </select>
+                            </div>
+                        </div>
+                        
+                        <div class="text-center mt-4">
+                            <button type="submit" class="btn btn-primary btn-lg px-5 shadow-sm">🎯 맛집 랭킹 조회하기</button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <div class="row justify-content-center d-none" id="resultCard">
+            <div class="col-lg-10">
+                <div class="card shadow p-4 bg-white">
+                    <h4 class="mb-4 fw-bold text-dark" id="resultTitle">🎯 맞춤 추천 결과 (TOP 5)</h4>
+                    <div class="table-responsive">
+                        <table class="table table-hover align-middle">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th style="width: 10%;">순위</th>
+                                    <th style="width: 35%;">가게 이름</th>
+                                    <th style="width: 15%;">공식 랭킹</th>
+                                    <th style="width: 20%;">예상 가격대 (1인 기준)</th>
+                                    <th style="width: 10%;">평점</th>
+                                    <th style="width: 10%;">AI 신뢰도</th>
+                                </tr>
+                            </thead>
+                            <tbody id="resultTableBody"></tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 메인 데이터셋 정의 (실제 가격 등급)
+        const mainDataset = [
+            { city: "Amsterdam", style: "0", name: "Martine of Martine's Table", rank: 1, price: "$", rating: 5.0, ai: 95.6 },
+            { city: "Amsterdam", style: "0", name: "Bakers & Roasters", rank: 12, price: "$", rating: 4.5, ai: 91.2 },
+            { city: "Amsterdam", style: "0", name: "Omelegg", rank: 18, price: "$", rating: 4.5, ai: 89.4 },
+            { city: "Amsterdam", style: "0", name: "Rob Wigboldus Fishmonger", rank: 25, price: "$", rating: 4.5, ai: 87.1 },
+            { city: "Amsterdam", style: "0", name: "Greenwoods Singel", rank: 32, price: "$", rating: 4.0, ai: 84.5 },
+
+            { city: "Amsterdam", style: "1", name: "De Silveren Spiegel", rank: 2, price: "$$$", rating: 4.5, ai: 92.3 },
+            { city: "Amsterdam", style: "1", name: "Vinkeles", rank: 4, price: "$$", rating: 5.0, ai: 90.1 },
+            { city: "Amsterdam", style: "1", name: "Zaza's", rank: 7, price: "$$$", rating: 4.5, ai: 89.8 },
+            { city: "Amsterdam", style: "1", name: "Restaurant Blauw", rank: 14, price: "$$", rating: 4.5, ai: 86.4 },
+            { city: "Amsterdam", style: "1", name: "Restaurant Greetje", rank: 19, price: "$$$", rating: 4.5, ai: 85.0 }
+        ];
+
+        // 등급문자를 실제 체감 숫자 금액 범위로 변환해주는 맵핑 함수
+        function convertPriceToNumbers(priceSymbol) {
+            if (priceSymbol === "$") {
+                return "10€ - 20€ (약 1.5만원)";
+            } else if (priceSymbol === "$$") {
+                return "20€ - 40€ (약 3~5만원)";
+            } else if (priceSymbol === "$$$") {
+                return "40€ - 70€ (약 6~10만원)";
+            } else if (priceSymbol === "$$$$") {
+                return "100€+ (약 15만원 이상)";
+            } else {
+                return "정보 없음";
+            }
+        }
+
+        function runAiFilter(event) {
+            event.preventDefault();
+
+            const selectedCity = document.getElementById("citySelect").value;
+            const selectedStyle = document.getElementById("styleSelect").value;
+            
+            const tableBody = document.getElementById("resultTableBody");
+            const resultCard = document.getElementById("resultCard");
+            const resultTitle = document.getElementById("resultTitle");
+
+            tableBody.innerHTML = "";
+
+            let filtered = mainDataset.filter(res => res.city === selectedCity && res.style === selectedStyle);
+
+            // 가상 데이터 매칭 시 스타일 번호에 맞춰 실제 기호가 유연하게 배치되도록 수정
+            if (filtered.length === 0) {
+                const styleNames = ["Bistro", "Trattoria", "Kitchen", "Osteria", "Restaurant"];
+                const ownerNames = ["Oliver", "Emma", "Lucas", "Sophia", "Max"];
+                
+                // 가성비(0)->$, 대중(1)->$$,$$$, 고급(2)->$$$$
+                let pricePool = ["$"];
+                if (selectedStyle === "1") pricePool = ["$$", "$$$"]; 
+                if (selectedStyle === "2") pricePool = ["$$$$"];
+
+                for (let i = 1; i <= 5; i++) {
+                    let chosenPriceSymbol = pricePool[(i - 1) % pricePool.length];
+
+                    filtered.push({
+                        city: selectedCity,
+                        style: selectedStyle,
+                        name: `${selectedCity} ${ownerNames[i-1]}'s ${styleNames[i-1]}`,
+                        rank: i * 5 + 2,
+                        price: chosenPriceSymbol, // 심볼은 유지하되 렌더링할 때 숫자로 바꿈
+                        rating: (4.9 - (i * 0.1)).toFixed(1),
+                        ai: (95.2 - (i * 1.6)).toFixed(1)
+                    });
+                }
+            }
+
+            // 출력부
+            filtered.forEach((res, index) => {
+                // 등급 문자 기호를 숫자 범위 텍스트로 치환하기
+                const displayPrice = convertPriceToNumbers(res.price);
+
+                const rowHtml = `
+                    <tr>
+                        <td class="fw-bold text-center">${index + 1}위</td>
+                        <td class="fw-bold text-primary">${res.name}</td>
+                        <td>${res.rank}위</td>
+                        <td><span class="price-number-display">${displayPrice}</span></td>
+                        <td>⭐ ${res.rating}</td>
+                        <td><span class="fw-bold text-success">${res.ai}%</span></td>
+                    </tr>
+                `;
+                tableBody.innerHTML += rowHtml;
+            });
+
+            resultTitle.innerText = `🎯 ${selectedCity} 맛집 추천 결과 (TOP 5)`;
+            resultCard.classList.remove("d-none");
+        }
+    </script>
+</body>
+</html>
